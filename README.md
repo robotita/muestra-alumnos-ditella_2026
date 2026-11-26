@@ -1,5 +1,6 @@
-# muestra-alumnos-2025
+# muestra-alumnos-2026
 Imágenes 2023/2024/2025 están subidas al drive de microsoft
+[todo: agregar imgs 2026]
 
 ## Recommended IDE Setup
 [VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur) + [TypeScript Vue Plugin (Volar)](https://marketplace.visualstudio.com/items?itemName=Vue.vscode-typescript-vue-plugin).
@@ -27,7 +28,4 @@ npm run build
 ```
 
 
-## TODOIT
-navegr subrayado hover
-chequear colores internos anuarios anteriores
-chequar que siempre estén todos los botones en todas las instancias.
+## TODO
