@@ -56,15 +56,15 @@ import { useRoute } from "vue-router";
 
 //const anio = ref(2024);
 const route = useRoute();
-const anio = ref(Number(route.query.anio) || 2025);
+const anio = ref(Number(route.query.anio) || 2026);
 
 const cambiarAnio = (nuevoAnio) => {
-  if ([2023, 2024, 2025].includes(nuevoAnio)) {
+  if ([2023, 2024, 2025, 2026].includes(nuevoAnio)) {
     anio.value = nuevoAnio;
   }
 };
-// cálculo de los dos años a mostrar
-const anios = [2023, 2024, 2025];
+// cálculo de los años a mostrar
+const anios = [2023, 2024, 2025 , 2026];
 
 const opciones = computed(() => {
   return anios.filter((a) => a !== anio.value);
@@ -125,6 +125,20 @@ const materiasPorAnio = ref({
     { nombre: "VI", nl: "Visualización de la Información" },
     { nombre: "FabLab", nl: "FabLab" },
   ],
+    2026: [
+    { nombre: "Lab I", nl: "Laboratorio de Diseño I" },
+    { nombre: "Lab II", nl: "Laboratorio de Diseño II" },
+    { nombre: "Lab III", nl: "Laboratorio de Diseño III" },
+    { nombre: "Lab IV", nl: "Laboratorio de Diseño IV" },
+    { nombre: "Lab V", nl: "Laboratorio de Diseño V" },
+    { nombre: "Lab VI", nl: "Laboratorio de Diseño VI" },
+    { nombre: "Lab VI y VII", nl:"Laboratorio de Diseño VI y VII (Arcade)"},
+    { nombre: "Lab VII", nl: "Laboratorio de Diseño VII" },
+    { nombre: "Lab VIII", nl: "Laboratorio de Diseño VIII" },
+    { nombre: "DGC", nl: "Diseño y Gestión Cultural" },
+    { nombre: "VI", nl: "Visualización de la Información" },
+    { nombre: "FabLab", nl: "FabLab" },
+  ],
 });
 
 const obtenerMaterias = () => {
@@ -179,7 +193,8 @@ const stopBlinking = () => {
   column-gap: 3vw;
 
   &.anio-2023,
-  &.anio-2024 {
+  &.anio-2024,
+  &.anio-2025 {
     background: #000;
     color: #fff;
 
@@ -194,6 +209,10 @@ const stopBlinking = () => {
     }
     aside #search button {
       color: #fff;
+    }
+
+    aside {
+      border-right-color: #fff;
     }
   }
 }
