@@ -14,14 +14,19 @@ dist-ssr
 coverage
 *.local
 
-public/imgs/2023/
-public/imgs/2024/
-public/imgs/2025/
-
-# Keep the image directory structure without tracking its contents.
-public/imgs/**
-!public/imgs/**/
-!public/imgs/**/.gitkeep
+# Ignore image files in the yearly folders while keeping other assets.
+public/imgs/20[2][3-6]/**/*.[jJ][pP][gG]
+public/imgs/20[2][3-6]/**/*.[jJ][pP][eE][gG]
+public/imgs/20[2][3-6]/**/*.[pP][nN][gG]
+public/imgs/20[2][3-6]/**/*.[gG][iI][fF]
+public/imgs/20[2][3-6]/**/*.[wW][eE][bB][pP]
+public/imgs/20[2][3-6]/**/*.[bB][mM][pP]
+public/imgs/20[2][3-6]/**/*.[tT][iI][fF]
+public/imgs/20[2][3-6]/**/*.[tT][iI][fF][fF]
+public/imgs/20[2][3-6]/**/*.[aA][vV][iI][fF]
+public/imgs/20[2][3-6]/**/*.[hH][eE][iI][cC]
+public/imgs/20[2][3-6]/**/*.[sS][vV][gG]
+public/imgs/20[2][3-6]/**/*.[iI][cC][oO]
 
 
 /cypress/videos/
