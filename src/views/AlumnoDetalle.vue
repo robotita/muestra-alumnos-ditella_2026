@@ -129,11 +129,12 @@ const handleScroll = (event) => {
 };
 
 const filterData = () => {
+  if (!alumno.value) return;
+
   for (const key in alumno.value) {
-    console.log("key", key);
-    console.log("alumno.value", alumno.value);
-    if (alumno.value[key].includes(`imgs/${anio.value}/`)) {
-      filteredData.value = { ...filteredData.value, [key]: alumno.value[key] };
+    const value = alumno.value[key];
+    if (typeof value === "string" && value.includes(`imgs/${anio.value}/`)) {
+      filteredData.value = { ...filteredData.value, [key]: value };
     }
   }
 };
@@ -162,7 +163,7 @@ onMounted(async () => {
 
 <style scoped lang="scss">
 .container {
-  &.anio-2023, &.anio-2024 {
+  &.anio-2023, &.anio-2024, &.anio-2025 {
     background: #000;
     color: #fff;
   }

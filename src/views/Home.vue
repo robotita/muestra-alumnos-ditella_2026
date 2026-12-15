@@ -131,13 +131,14 @@ const materiasPorAnio = ref({
     { nombre: "Lab III", nl: "Laboratorio de Diseño III" },
     { nombre: "Lab IV", nl: "Laboratorio de Diseño IV" },
     { nombre: "Lab V", nl: "Laboratorio de Diseño V" },
-    { nombre: "Lab VI", nl: "Laboratorio de Diseño VI" },
-    { nombre: "Lab VI y VII", nl:"Laboratorio de Diseño VI y VII (Arcade)"},
-    { nombre: "Lab VII", nl: "Laboratorio de Diseño VII" },
+    { nombre: "Lab VI", nl: "Laboratorio de Diseño VI (MediaLab I)" },
+    { nombre: "Lab VI y VII", nl:"Laboratorio de Diseño VI y VII (Arcades)"},
+    { nombre: "Lab VI y VII Juegos", nl: "Laboratorio de Diseño VI y VII (Juegos analógicos)"},
+    { nombre: "Lab VII", nl: "Laboratorio de Diseño VII (MediaLab II)"},
     { nombre: "Lab VIII", nl: "Laboratorio de Diseño VIII" },
     { nombre: "DGC", nl: "Diseño y Gestión Cultural" },
-    { nombre: "VI", nl: "Visualización de la Información" },
     { nombre: "FabLab", nl: "FabLab" },
+    { nombre: "VI", nl: "Visualización de la Información" },
   ],
 });
 
