@@ -18,6 +18,11 @@ public/imgs/2023/
 public/imgs/2024/
 public/imgs/2025/
 
+# Keep the image directory structure without tracking its contents.
+public/imgs/**
+!public/imgs/**/
+!public/imgs/**/.gitkeep
+
 
 /cypress/videos/
 /cypress/screenshots/
