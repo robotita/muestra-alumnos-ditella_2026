@@ -3,7 +3,7 @@
     <!--close-->
     <router-link
       :to="{
-        path: '/alumno/' + `${$route.params.nombre}-${$route.params.apellido}`,
+        path: '/alumno/' + `${$route.params.nombre.trim()}-${$route.params.apellido.trim()}`,
         query: { anio: Number(anio) },
       }"
     >
@@ -29,7 +29,7 @@
       <router-link
         :to="{
           path:
-            '/alumno/' + `${$route.params.nombre}-${$route.params.apellido}`,
+            '/alumno/' + `${$route.params.nombre.trim()}-${$route.params.apellido.trim()}`,
           query: { anio: Number(anio) },
         }"
       >
@@ -55,9 +55,9 @@
             :key="index"
           >
             <!--video o img-->
-            <span v-if="imagen.endsWith('.mp4') || imagen.endsWith('.mov')">
+            <span v-if="esVideo(imagen)">
               <!--VIDEO-->
-              <video controls>
+              <video controls @loadedmetadata="adjustImageSize">
                 <source :src="imagen" type="video/mp4" />
                 Tu navegador no soporta el tag de video.
               </video>
@@ -85,7 +85,7 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted, watch } from "vue";
+import { computed, ref, onMounted, watch, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { fetchData, getDataURL } from "../helpers/api";
 
@@ -95,95 +95,71 @@ const props = defineProps({
 const anio = computed(() => props.anio);
 
 const route = useRoute();
-const nombre = route.params.nombre;
-const apellido = route.params.apellido;
+const nombre = route.params.nombre.trim();
+const apellido = route.params.apellido.trim();
 const alumnos = ref([]);
 const alumno = ref(null);
 const imagenesAsociadas = ref([]);
-const nombreTp = route.params.key;
+const nombreTp = computed(() => String(route.params.key ?? ""));
 const descripcion = ref(""); //Cargando descripción
 const mostrarControlesIniciales = ref(true);
+const navegandoMateria = ref(false);
 
 const slidesRef = ref(null);
 const imageRef = ref(null);
 const currentRef = ref(0);
+const router = useRouter();
 
-const links = ref({});
+const esVideo = (url) => /\.(mp4|mov)$/i.test(url.trim());
+const separarImagenes = (value) =>
+  String(value ?? "")
+    .split(/,\s*(?=imgs\/)/)
+    .map((url) => url.trim())
+    .filter(Boolean);
 
 watch(
   () => route.params.key,
-  () => {
+  (key) => {
     mostrarControlesIniciales.value = true;
+    if (alumno.value) cargarCarrusel(key, route.query.slide);
   }
 );
 
-const obtenerMaterias = () => {
-  const linksArray = [];
-
-  for (const key in alumno.value) {
-    if (alumno.value[key].includes(`imgs/${anio.value}/`)) {
-      //console.log("key", key);
-      //const newKey = `http://localhost:5173/#/alumno-tp/${nombre}-${apellido}-${key}`;
-      //arreglo rápido
-      const currentUrl = window.location.href;
-      const parts = currentUrl.split("#/");
-      const parteAnterior = parts[0];
-      //console.log("Parte anterior a #/:", parteAnterior);
-      //arreglo rápido
-      const newKey = `${parteAnterior}#/alumno-tp/${nombre}-${apellido}-${key}`;
-      linksArray.push(newKey);
-    }
-  }
-  links.value = linksArray;
-};
-
 const changeSlide = (next = true) => {
-  const slides = slidesRef.value;
-  const slideWidth = 100; // Ancho de cada slide en porcentaje
-  const slideIndexOffset = 2;
+  if (navegandoMateria.value) return;
 
-  let current = currentRef.value;
+  const slides = slidesRef.value;
+  if (!slides) return;
+
+  const slideElements = slides.querySelectorAll(".slide");
+  const slideCount = slideElements.length;
+  if (slideCount === 0) return;
+
+  const slideWidth = 100; // Ancho de cada slide en porcentaje
+  const currentIndex = Math.min(
+    Math.max(Math.round(-currentRef.value / slideWidth), 0),
+    slideCount - 1
+  );
+  const direction = next ? 1 : -1;
+  const atBoundary = next
+    ? currentIndex === slideCount - 1
+    : currentIndex === 0;
+
+  if (atBoundary && navegarMateria(direction)) return;
+
+  const newIndex = (currentIndex + direction + slideCount) % slideCount;
 
   // Buscar todos los videos y pausarlos
   slides.querySelectorAll("video").forEach((video) => {
     video.pause();
   });
 
-  // Remove 'active' class from all slides
-  slides.querySelectorAll(".slide").forEach((slider) => {
-    slider.classList.remove("active");
+  slideElements.forEach((slide, index) => {
+    slide.classList.toggle("active", index === newIndex);
   });
 
-  // Calculate new current index
-  const newCurrentIndex =
-    Math.abs(current / slideWidth) + (next ? slideIndexOffset : 0);
-  //console.log("currentIndex", newCurrentIndex);
-
-  // Add 'active' class to the new current slider
-  const newCurrentSlider = slides.querySelector(
-    `.slide:nth-child(${newCurrentIndex})`
-  );
-  if (newCurrentSlider) {
-    newCurrentSlider.classList.add("active");
-  }
-
-  // Check if reached the last or first slide
-  if (next) {
-    current -= slideWidth;
-    if (current < -slideWidth * (slides.childElementCount - 1)) {
-      //current = 0;
-      redirectToLinkNext(); // Redirigir al llegar al último slide
-    }
-  } else {
-    current += slideWidth;
-    if (current > 0) {
-      //current = -slideWidth * (slides.childElementCount - 1);
-      redirectToLinkPrev();
-    }
-  }
-
-  currentRef.value = current;
-  slides.style.left = `${current}%`;
+  currentRef.value = -newIndex * slideWidth;
+  slides.style.left = `${currentRef.value}%`;
 
   adjustImageSize();
 };
@@ -192,9 +168,14 @@ const adjustImageSize = () => {
   // Esperar a que el DOM se renderice completamente
   setTimeout(() => {
     const slides = slidesRef.value;
+    if (!slides) return;
+
     const currentIndex = Math.round(-currentRef.value / 100);
-    const image = slides.children[currentIndex]?.querySelector("img");
-    const video = slides.children[currentIndex]?.querySelector("video");
+    const currentSlide = slides.children[currentIndex];
+    if (!currentSlide) return;
+
+    const image = currentSlide.querySelector("img");
+    const video = currentSlide.querySelector("video");
     //console.log(image);
 
     if (image) {
@@ -211,10 +192,9 @@ const adjustImageSize = () => {
     }
 
     if (video) {
-      const aspectRatio = video.naturalWidth / video.naturalHeight;
-      //console.log("aspectratio", aspectRatio);
+      const aspectRatio = video.videoWidth / video.videoHeight;
+      if (!Number.isFinite(aspectRatio) || aspectRatio <= 0) return;
 
-      //en realidad 16:9 / => 1.77777777778
       if (aspectRatio > 1.7) {
         video.style.height = "auto";
         video.style.width = "100%";
@@ -224,56 +204,6 @@ const adjustImageSize = () => {
       }
     }
   }, 0);
-};
-
-const router = useRouter();
-
-const extractPath = (url) => {
-  const match = url.match(/#\/alumno-tp\/(.+)/);
-  return match ? match[1] : null;
-};
-
-const redirectToLinkNext = () => {
-  const linkIndex = links.value.findIndex((link) =>
-    link.includes(nombreTp.trim())
-  );
-  if (linkIndex !== -1) {
-    let nextIndex = (linkIndex + 1) % links.value.length;
-    const link = links.value[nextIndex];
-    const path = extractPath(link);
-
-    router
-      .push({
-        path, // Ruta relativa
-        query: { anio: anio.value }, // Parámetros
-      })
-
-    console.log("Navegando a:", path, "con anio:", anio.value);
-  } else {
-    console.error(
-      `No se encontró el enlace correspondiente a ${nombreTp.value}`
-    );
-  }
-};
-
-const redirectToLinkPrev = () => {
-  const linkIndex = links.value.findIndex((link) =>
-    link.includes(nombreTp.trim())
-  );
-  if (linkIndex !== -1) {
-    let prevIndex = (linkIndex - 1 + links.value.length) % links.value.length;
-    const link = links.value[prevIndex];
-    const path = extractPath(link);
-    router
-      .push({
-        path, // Ruta relativa
-        query: { anio: anio.value }, // Parámetros
-      })
-
-    console.log("Navegando a:", path, "con anio:", anio.value);
-  } else {
-    console.error(`No se encontró el enlace correspondiente a ${nombreTp}`);
-  }
 };
 
 const tpDescripcion = ref([
@@ -777,14 +707,79 @@ const obtenerDescripcion = (nombreMateria) => {
   }, 1000);
 };
 
+const cargarCarrusel = (key, requestedSlide = 0) => {
+  const nombreMateria = String(key ?? "").trim();
+  const value = alumno.value?.[nombreMateria];
+  imagenesAsociadas.value = separarImagenes(value);
+
+  const requestedIndex = Number.parseInt(requestedSlide, 10);
+  const initialSlide = Number.isInteger(requestedIndex)
+    ? Math.min(Math.max(requestedIndex, 0), imagenesAsociadas.value.length - 1)
+    : 0;
+  currentRef.value = -initialSlide * 100;
+  obtenerDescripcion(nombreMateria);
+
+  nextTick(() => {
+    const slides = slidesRef.value;
+    if (!slides) {
+      navegandoMateria.value = false;
+      return;
+    }
+
+    slides.style.left = `${currentRef.value}%`;
+    slides.querySelectorAll(".slide").forEach((slide, index) => {
+      slide.classList.toggle("active", index === initialSlide);
+    });
+    adjustImageSize();
+    navegandoMateria.value = false;
+  });
+};
+
+const navegarMateria = (direction) => {
+  if (navegandoMateria.value || !alumno.value) return false;
+
+  const materias = Object.entries(alumno.value)
+    .filter(
+      ([, value]) =>
+        typeof value === "string" && value.includes(`imgs/${anio.value}/`)
+    )
+    .map(([key]) => key.trim());
+
+  if (materias.length <= 1) return false;
+
+  const currentIndex = materias.indexOf(nombreTp.value.trim());
+  if (currentIndex === -1) return false;
+
+  const nextIndex = (currentIndex + direction + materias.length) % materias.length;
+  const nextKey = materias[nextIndex];
+  const nextSlide =
+    direction < 0
+      ? Math.max(0, separarImagenes(alumno.value[nextKey]).length - 1)
+      : 0;
+
+  slidesRef.value?.querySelectorAll("video").forEach((video) => video.pause());
+  navegandoMateria.value = true;
+  router
+    .push({
+      name: "AlumnoTp",
+      params: { nombre, apellido, key: nextKey },
+      query: { anio: anio.value, slide: nextSlide },
+    })
+    .catch(() => {
+      navegandoMateria.value = false;
+    });
+
+  return true;
+};
+
 onMounted(async () => {
   const jsonData = await fetchData(props.anio);
   if (jsonData) {
     alumnos.value = jsonData;
     alumno.value = alumnos.value.find(
       (alumno) =>
-        alumno.Nombre.toLowerCase() === route.params.nombre &&
-        alumno.Apellido.toLowerCase() === route.params.apellido
+        alumno.Nombre.trim().toLowerCase() === nombre.toLowerCase() &&
+        alumno.Apellido.trim().toLowerCase() === apellido.toLowerCase()
     );
   }
 
@@ -798,31 +793,8 @@ onMounted(async () => {
       }
     });
 
-    imagenesAsociadas.value = alumno.value[nombreTp.trim()]
-      ? alumno.value[nombreTp.trim()].split(", ")
-      : [];
   }
-
-  const requestedSlide = Number.parseInt(route.query.slide, 10);
-  const initialSlide = Number.isInteger(requestedSlide)
-    ? Math.min(Math.max(requestedSlide, 0), imagenesAsociadas.value.length - 1)
-    : 0;
-  if (slidesRef.value && imagenesAsociadas.value.length > 0) {
-    currentRef.value = -initialSlide * 100;
-    slidesRef.value.style.left = `${currentRef.value}%`;
-    slidesRef.value.querySelectorAll(".slide").forEach((slide, index) => {
-      slide.classList.toggle("active", index === initialSlide);
-    });
-  }
-
-  adjustImageSize();
-  obtenerMaterias();
-  if (nombreTp) {
-    obtenerDescripcion(nombreTp);
-    //console.log("nombreTp", nombreTp);
-  }
-  //console.log("links", links);
-  setTimeout(() => {}, 1000);
+  cargarCarrusel(nombreTp.value, route.query.slide);
 });
 </script>
 

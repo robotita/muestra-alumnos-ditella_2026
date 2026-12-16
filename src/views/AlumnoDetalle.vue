@@ -56,7 +56,7 @@
         <div id="container">
           <!--thumbails-->
           <span v-for="(value, key) in filteredData" :key="key">
-            <template v-for="(imageUrl, index) in value.split(', ')" :key="index">
+            <template v-for="(imageUrl, index) in separarImagenes(value)" :key="index">
               <router-link
                 :to="{
                   path: `/alumno-tp/${formatear(nombre)}-${formatear(apellido)}-${key}`,
@@ -64,7 +64,7 @@
                 }"
               >
                 <video
-                  v-if="imageUrl.endsWith('.mp4') || imageUrl.endsWith('.mov')"
+                  v-if="esVideo(imageUrl)"
                   muted
                   autoplay
                   :style="{ height: `${sliderValue * 5}px` }"
@@ -110,6 +110,13 @@ const filteredData = ref({});
 
 const scrollDiv = ref(null);
 
+const esVideo = (url) => /\.(mp4|mov)$/i.test(url.trim());
+const separarImagenes = (value) =>
+  String(value ?? "")
+    .split(/,\s*(?=imgs\/)/)
+    .map((url) => url.trim())
+    .filter(Boolean);
+
 const handleScroll = (event) => {
   const container = scrollDiv.value;
   const toLeft = event.deltaY < 0 && container.scrollLeft > 0;
@@ -135,7 +142,7 @@ const filterData = () => {
 };
 
 const formatear = (n) => {
-  return n.replace(/^\s+/, "");
+  return n.trim();
   //.replace(/\s+/g, '_') // Reemplaza espacios con guiones bajos
   //.replace(/[^a-zA-Z0-9_]/g, ''); // Elimina caracteres especiales excepto guiones bajos
 };
@@ -148,8 +155,8 @@ onMounted(async () => {
     // Buscar al alumno en el JSON
     alumno.value = alumnos.value.find(
       (alumno) =>
-        alumno.Nombre.toLowerCase() === nombre &&
-        alumno.Apellido.toLowerCase() === apellido
+        alumno.Nombre.trim().toLowerCase() === nombre.trim().toLowerCase() &&
+        alumno.Apellido.trim().toLowerCase() === apellido.trim().toLowerCase()
     );
   }
   filterData();

@@ -70,7 +70,7 @@
       >
         <router-link
           :to="{
-            path: `/alumno/${alumno.Nombre.toLowerCase()}-${alumno.Apellido.toLowerCase()}`,
+            path: `/alumno/${alumno.Nombre.trim().toLowerCase()}-${alumno.Apellido.trim().toLowerCase()}`,
             query: { anio: Number(anio) },
           }"
         >
@@ -425,7 +425,7 @@ const mostrarImagenes = () => {
 
             &.video-frame {
               min-width: 0;
-              background: rgb(65, 65, 65);
+              background: #dadada;
 
               svg {
                 width: 40%;
@@ -435,7 +435,7 @@ const mostrarImagenes = () => {
                 circle,
                 path {
                   fill: none;
-                  stroke: rgb(212, 212, 212);
+                  stroke: rgb(65, 65, 65);
                   stroke-width: 2;
                   stroke-linejoin: round;
                 }

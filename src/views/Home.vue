@@ -22,7 +22,7 @@
           :class="{ active: index === indiceActivo }"
         >
           <a href="#" @click="filtrarPorMateria(materia.nombre, index)">
-            {{ materia.nl }}
+            <span v-html="materia.nl"></span>
           </a>
         </li>
       </ul>
@@ -133,7 +133,7 @@ const materiasPorAnio = ref({
     { nombre: "Lab V", nl: "Laboratorio de Diseño V" },
     { nombre: "Lab VI", nl: "Laboratorio de Diseño VI (MediaLab I)" },
     // {nombre: "Lab VI y VII", nl:"Laboratorio de Diseño VI y VII (Arcades)"},
-    { nombre: "Lab VI y VII Juegos", nl: "Laboratorio de Diseño VI y VII (Juegos analógicos)"},
+    { nombre: "Lab VI y VII Juegos", nl: "Laboratorio de Diseño VI y VII <br>(Juegos analógicos)"},
     // { nombre: "Lab VII", nl: "Laboratorio de Diseño VII (MediaLab II)"},
     // { nombre: "Lab VIII", nl: "Laboratorio de Diseño VIII" },
     { nombre: "DGC", nl: "Diseño y Gestión Cultural" },
