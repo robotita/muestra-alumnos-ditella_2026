@@ -28,6 +28,29 @@ public/imgs/20[2][3-6]/**/*.[hH][eE][iI][cC]
 public/imgs/20[2][3-6]/**/*.[sS][vV][gG]
 public/imgs/20[2][3-6]/**/*.[iI][cC][oO]
 
+# Keep 2026 media locally while retaining the directory structure in Git.
+public/imgs/2026/**/*.[mM][pP]4
+public/imgs/2026/**/*.[mM][oO][vV]
+public/imgs/2026/**/*.[aA][vV][iI]
+public/imgs/2026/**/*.[mM]4[vV]
+public/imgs/2026/**/*.[wW][eE][bB][mM]
+public/imgs/2026/**/*.[mM][kK][vV]
+public/imgs/2026/**/*.[mM][pP][eE][gG]
+public/imgs/2026/**/*.[mM][pP][gG]
+public/imgs/2026/**/*.[wW][mM][vV]
+public/imgs/2026/**/*.[3][gG][pP]
+public/imgs/2026/**/*.[3][gG]2
+public/imgs/2026/**/*.[mM][tT][sS]
+public/imgs/2026/**/*.[mM]2[tT][sS]
+public/imgs/2026/**/*.[tT][sS]
+public/imgs/2026/**/*.[vV][oO][bB]
+public/imgs/2026/**/*.[oO][gG][vV]
+
+# Build output keeps image folders in docs, not their media files.
+docs/imgs/**
+!docs/imgs/**/
+!docs/imgs/**/.gitkeep
+
 
 /cypress/videos/
 /cypress/screenshots/

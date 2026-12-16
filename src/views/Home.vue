@@ -2,7 +2,7 @@
   <div class="content" :class="`anio-${anio}`">
     <aside>
       <h1>
-        <a href="#" @click="reset"> Anuario<br />{{ anio }} </a>
+        Anuario<br />{{ anio }}
       </h1>
 
       <div id="search">
@@ -232,11 +232,6 @@ aside {
     line-height: 1;
     font-size: 2rem;
 
-    &:hover {
-      text-decoration: underline;
-      text-underline-offset: 3px;
-      text-decoration-thickness: 2px;
-    }
   }
 
   #search {
