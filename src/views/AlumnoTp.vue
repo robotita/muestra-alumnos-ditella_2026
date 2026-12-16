@@ -43,7 +43,11 @@
     </aside>
 
     <main>
-      <div class="carousel">
+      <div
+        class="carousel"
+        :class="{ 'initial-controls': mostrarControlesIniciales }"
+        @mouseleave="mostrarControlesIniciales = false"
+      >
         <div class="slides" ref="slidesRef">
           <div
             class="slide active"
@@ -81,7 +85,7 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted } from "vue";
+import { computed, ref, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { fetchData, getDataURL } from "../helpers/api";
 
@@ -98,12 +102,20 @@ const alumno = ref(null);
 const imagenesAsociadas = ref([]);
 const nombreTp = route.params.key;
 const descripcion = ref(""); //Cargando descripción
+const mostrarControlesIniciales = ref(true);
 
 const slidesRef = ref(null);
 const imageRef = ref(null);
 const currentRef = ref(0);
 
 const links = ref({});
+
+watch(
+  () => route.params.key,
+  () => {
+    mostrarControlesIniciales.value = true;
+  }
+);
 
 const obtenerMaterias = () => {
   const linksArray = [];
@@ -761,10 +773,13 @@ const tpDescripcion = ref([
 
 const obtenerDescripcion = (nombreMateria) => {
   setTimeout(() => {
+    const nombreDescripcion = nombreMateria.startsWith("Lab VI y VII Juegos -")
+      ? "Lab VI y VII - Juego de mesa original"
+      : nombreMateria;
     const materiaEncontrada = tpDescripcion.value.find(
-      (materia) => materia.nombre === nombreMateria
+      (materia) => materia.nombre === nombreDescripcion
     );
-    descripcion.value = materiaEncontrada.descripcion;
+    descripcion.value = materiaEncontrada?.descripcion ?? "";
   }, 1000);
 };
 
@@ -884,6 +899,10 @@ onMounted(async () => {
   box-shadow: 0 3px 6px rgba(0, 0, 0, 0.2);
 
   &:hover .controls {
+    opacity: 1;
+  }
+
+  &.initial-controls .controls {
     opacity: 1;
   }
 

@@ -152,16 +152,19 @@ const filteredAlumnos = computed(() => {
 
   return sortedAlumnos.filter((s) => {
     const fullName = `${s.Nombre} ${s.Apellido}`.toLowerCase();
-    const materias = Object.keys(getMateriasConImagenes(s))
-      .join(" ")
-      .toLowerCase();
+    const materias = Object.keys(getMateriasConImagenes(s)).map((materia) =>
+      materia.toLowerCase()
+    );
 
     const nombreApellidoMatch = fullName.includes(query); // Filtrar por nombre y apellido
 
     // Filtrar por materia
     //const materiaMatch = !materiaSeleccionada || materias.startsWith(materiaSeleccionada);
     const materiaMatch =
-      !materiaSeleccionada || materias.includes(materiaSeleccionada + " -");
+      !materiaSeleccionada ||
+      materias.some((materia) =>
+        materia.startsWith(materiaSeleccionada + " -")
+      );
 
     //console.log("materias", materias);
     //console.log("nombreApellidoMatch", nombreApellidoMatch);
