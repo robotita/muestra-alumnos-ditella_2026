@@ -56,17 +56,12 @@
         <div id="container">
           <!--thumbails-->
           <span v-for="(value, key) in filteredData" :key="key">
-            <router-link
-              :to="{
-                path: `/alumno-tp/${formatear(nombre)}-${formatear(
-                  apellido
-                )}-${key}`,
-                query: { anio: Number(anio) },
-              }"
-            >
-              <template
-                v-for="(imageUrl, index) in value.split(', ')"
-                :key="index"
+            <template v-for="(imageUrl, index) in value.split(', ')" :key="index">
+              <router-link
+                :to="{
+                  path: `/alumno-tp/${formatear(nombre)}-${formatear(apellido)}-${key}`,
+                  query: { anio: Number(anio), slide: index },
+                }"
               >
                 <video
                   v-if="imageUrl.endsWith('.mp4') || imageUrl.endsWith('.mov')"
@@ -83,8 +78,8 @@
                   :src="imageUrl"
                   :style="{ height: `${sliderValue * 5}px` }"
                 />
-              </template>
-            </router-link>
+              </router-link>
+            </template>
           </span>
         </div>
       </div>

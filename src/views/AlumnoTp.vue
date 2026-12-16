@@ -247,9 +247,6 @@ const redirectToLinkNext = () => {
         path, // Ruta relativa
         query: { anio: anio.value }, // Parámetros
       })
-      .then(() => {
-        window.location.reload(); // Recarga completa
-      });
 
     console.log("Navegando a:", path, "con anio:", anio.value);
   } else {
@@ -272,9 +269,6 @@ const redirectToLinkPrev = () => {
         path, // Ruta relativa
         query: { anio: anio.value }, // Parámetros
       })
-      .then(() => {
-        window.location.reload(); // Recarga completa
-      });
 
     console.log("Navegando a:", path, "con anio:", anio.value);
   } else {
@@ -807,6 +801,18 @@ onMounted(async () => {
     imagenesAsociadas.value = alumno.value[nombreTp.trim()]
       ? alumno.value[nombreTp.trim()].split(", ")
       : [];
+  }
+
+  const requestedSlide = Number.parseInt(route.query.slide, 10);
+  const initialSlide = Number.isInteger(requestedSlide)
+    ? Math.min(Math.max(requestedSlide, 0), imagenesAsociadas.value.length - 1)
+    : 0;
+  if (slidesRef.value && imagenesAsociadas.value.length > 0) {
+    currentRef.value = -initialSlide * 100;
+    slidesRef.value.style.left = `${currentRef.value}%`;
+    slidesRef.value.querySelectorAll(".slide").forEach((slide, index) => {
+      slide.classList.toggle("active", index === initialSlide);
+    });
   }
 
   adjustImageSize();
