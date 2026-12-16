@@ -79,11 +79,20 @@
           <template v-if="mostrarImg">
             <div
               class="thumbnail-frame"
+              :class="{ 'video-frame': materia.isVideo }"
               v-for="materia in alumno.materiasVisibles"
               :key="materia.nombre"
-              :style="{ minHeight: `${sliderValue * 3}px` }"
+              :style="{
+                height: `${sliderValue * 3}px`,
+                width: materia.isVideo ? `${sliderValue * 4}px` : undefined,
+              }"
             >
+              <svg v-if="materia.isVideo" viewBox="0 0 100 100" aria-hidden="true">
+                <circle cx="50" cy="50" r="44" />
+                <path d="M42 30 70 50 42 70Z" />
+              </svg>
               <img
+                v-else
                 v-lazy-image="materia.url"
                 height="100"
                 :style="{ height: `${sliderValue * 3}px` }"
@@ -101,7 +110,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch, nextTick, onBeforeUnmount } from "vue";
+import { computed, ref, watch, nextTick, onBeforeUnmount, onMounted } from "vue";
 import { fetchData } from "../helpers/api";
 
 const props = defineProps({
@@ -135,6 +144,7 @@ const getMateriasConImagenes = (alumno) =>
         nombre,
         nombreNormalizado: nombre.toLocaleLowerCase(),
         url: isVideo ? "video.png" : url,
+        isVideo,
       };
     });
 
@@ -163,10 +173,10 @@ watch(() => props.anio, loadData, { immediate: true });
 
 let frameAjuste = 0;
 
-watch(sliderValue, (newSliderValue) => {
+watch(sliderValue, () => {
   cancelAnimationFrame(frameAjuste);
   frameAjuste = requestAnimationFrame(() => {
-    ajustarAnchoDiv(mostrarImg.value, newSliderValue);
+    ajustarAnchoDiv();
     frameAjuste = 0;
   });
 });
@@ -205,6 +215,7 @@ const observeLazyImage = (el, src) => {
 
 const alCargarImagen = (event) => {
   event.currentTarget.parentElement?.classList.add("loaded");
+  requestAnimationFrame(ajustarAnchoDiv);
 };
 
 const vLazyImage = {
@@ -222,6 +233,7 @@ const vLazyImage = {
 };
 
 onBeforeUnmount(() => {
+  window.removeEventListener("resize", ajustarEnResize);
   cancelAnimationFrame(frameAjuste);
   lazyImageObserver?.disconnect();
   lazyImageObserver = undefined;
@@ -250,11 +262,58 @@ const filteredAlumnos = computed(() => {
   }));
 });
 
+watch(filteredAlumnos, () => nextTick(ajustarAnchoDiv), { flush: "post" });
+
 //wheel
 //const scrollDiv = ref(null);
 
 const scrollDivThumbs = ref(null);
 const scrollDivNombres = ref(null);
+
+const ajustarAnchoDiv = () => {
+  const contenedor = scrollDivThumbs.value;
+  const lista = scrollDivNombres.value;
+  if (!contenedor || !lista) return;
+
+  if (!mostrarImg.value) {
+    lista.style.width = "";
+    return;
+  }
+
+  lista.style.width = "";
+  const anchoContenedor = contenedor.clientWidth;
+  const anchoContenido = Array.from(lista.children).reduce(
+    (total, alumno) => total + alumno.getBoundingClientRect().width,
+    0
+  );
+
+  if (anchoContenido <= anchoContenedor) {
+    lista.style.width = "100%";
+    return;
+  }
+
+  const factorAncho =
+    sliderValue.value < 20
+      ? sliderValue.value / 12
+      : sliderValue.value < 30
+        ? sliderValue.value / 10
+        : sliderValue.value < 45
+          ? sliderValue.value / 9
+          : sliderValue.value < 55
+            ? sliderValue.value / 7.4
+            : sliderValue.value < 65
+              ? sliderValue.value / 7
+              : sliderValue.value < 75
+                ? sliderValue.value / 5.5
+                : sliderValue.value / 4.55;
+
+  lista.style.width = `${anchoContenedor * factorAncho}px`;
+};
+
+const ajustarEnResize = () => requestAnimationFrame(ajustarAnchoDiv);
+onMounted(() => window.addEventListener("resize", ajustarEnResize));
+
+watch(mostrarImg, () => nextTick(ajustarAnchoDiv), { flush: "post" });
 
 const handleScroll = (event) => {
   const container = mostrarImg.value
@@ -274,35 +333,9 @@ const handleScroll = (event) => {
 };
 
 //
-const ajustarAnchoDiv = (mostrar, sliderValue) => {
-  const divAlumnos = scrollDivNombres.value;
-
-  if (divAlumnos) {
-    divAlumnos.style.width = "";
-
-    if (mostrar) {
-      if (sliderValue < 20) {
-        divAlumnos.style.width = `${(divAlumnos.clientWidth * sliderValue) / 12}px`;
-      } else if (sliderValue < 30) {
-        divAlumnos.style.width = `${(divAlumnos.clientWidth * sliderValue) / 10}px`;
-      } else if (sliderValue < 45) {
-        divAlumnos.style.width = `${(divAlumnos.clientWidth * sliderValue) / 9}px`;
-      } else if (sliderValue < 55) {
-        divAlumnos.style.width = `${(divAlumnos.clientWidth * sliderValue) / 7.4}px`;
-      } else if (sliderValue < 65) {
-        divAlumnos.style.width = `${(divAlumnos.clientWidth * sliderValue) / 7}px`;
-      } else if (sliderValue < 75) {
-        divAlumnos.style.width = `${(divAlumnos.clientWidth * sliderValue) / 5.5}px`;
-      } else {
-        divAlumnos.style.width = `${divAlumnos.clientWidth * (sliderValue / 4.55)}px`;
-      }
-    }
-  }
-};
-
 const mostrarImagenes = () => {
   mostrarImg.value = !mostrarImg.value;
-  nextTick(() => ajustarAnchoDiv(mostrarImg.value, sliderValue.value));
+  nextTick(ajustarAnchoDiv);
 };
 
 </script>
@@ -345,20 +378,28 @@ const mostrarImagenes = () => {
   }
 
   &.showing-images {
+    overflow-x: auto;
     overflow-y: hidden;
+    scrollbar-width: none;
     width: 67vw;
+    max-width: 67vw;
     height: 77vh;
 
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
     #alumnos {
+      overflow: visible;
       flex-direction: unset;
       display: flex;
       flex-wrap: wrap;
       column-gap: 0;
-      // width: 1000vw;
 
       li {
         min-width: unset !important;
         width: unset !important;
+        flex: 0 0 auto;
         display: flex;
         flex-direction: row;
         flex-wrap: wrap;
@@ -370,6 +411,9 @@ const mostrarImagenes = () => {
 
           div {
             background: rgb(27, 27, 27);
+            display: flex;
+            align-items: center;
+            justify-content: center;
             margin-right: 30px;
             max-width: 400px;
             min-width: clamp(80px, 8vw, 120px);
@@ -377,6 +421,25 @@ const mostrarImagenes = () => {
 
             &.loaded {
               min-width: 0;
+            }
+
+            &.video-frame {
+              min-width: 0;
+              background: rgb(65, 65, 65);
+
+              svg {
+                width: 40%;
+                height: 40%;
+                overflow: visible;
+
+                circle,
+                path {
+                  fill: none;
+                  stroke: rgb(212, 212, 212);
+                  stroke-width: 2;
+                  stroke-linejoin: round;
+                }
+              }
             }
           }
           div:last-child {
@@ -388,6 +451,7 @@ const mostrarImagenes = () => {
           img {
             display: block;
             border: 1px solid rgb(212, 212, 212);
+            max-width: 100%;
           }
         }
       }
