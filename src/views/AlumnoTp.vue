@@ -104,6 +104,7 @@ const nombreTp = computed(() => String(route.params.key ?? ""));
 const descripcion = ref(""); //Cargando descripción
 const mostrarControlesIniciales = ref(true);
 const navegandoMateria = ref(false);
+const direccionTransicionMateria = ref(0);
 
 const slidesRef = ref(null);
 const imageRef = ref(null);
@@ -121,7 +122,9 @@ watch(
   () => route.params.key,
   (key) => {
     mostrarControlesIniciales.value = true;
-    if (alumno.value) cargarCarrusel(key, route.query.slide);
+    const direction = direccionTransicionMateria.value;
+    direccionTransicionMateria.value = 0;
+    if (alumno.value) cargarCarrusel(key, route.query.slide, direction);
   }
 );
 
@@ -707,7 +710,9 @@ const obtenerDescripcion = (nombreMateria) => {
   }, 1000);
 };
 
-const cargarCarrusel = (key, requestedSlide = 0) => {
+let timeoutTransicion = 0;
+
+const cargarCarrusel = (key, requestedSlide = 0, direction = 0) => {
   const nombreMateria = String(key ?? "").trim();
   const value = alumno.value?.[nombreMateria];
   imagenesAsociadas.value = separarImagenes(value);
@@ -726,12 +731,42 @@ const cargarCarrusel = (key, requestedSlide = 0) => {
       return;
     }
 
-    slides.style.left = `${currentRef.value}%`;
     slides.querySelectorAll(".slide").forEach((slide, index) => {
       slide.classList.toggle("active", index === initialSlide);
     });
+
+    const targetLeft = currentRef.value;
+    if (direction !== 0) {
+      const liberarNavegacion = (event) => {
+        if (event && (event.target !== slides || event.propertyName !== "left")) {
+          return;
+        }
+        slides.removeEventListener("transitionend", liberarNavegacion);
+        clearTimeout(timeoutTransicion);
+        navegandoMateria.value = false;
+      };
+
+      slides.style.transition = "none";
+      slides.style.left = `${targetLeft + direction * 100}%`;
+      void slides.offsetWidth;
+      slides.addEventListener("transitionend", liberarNavegacion);
+      requestAnimationFrame(() => {
+        if (slidesRef.value !== slides) return;
+        slides.style.transition = "";
+        slides.style.left = `${targetLeft}%`;
+      });
+      clearTimeout(timeoutTransicion);
+      timeoutTransicion = window.setTimeout(() => {
+        slides.removeEventListener("transitionend", liberarNavegacion);
+        navegandoMateria.value = false;
+      }, 1100);
+    } else {
+      slides.style.transition = "";
+      slides.style.left = `${targetLeft}%`;
+      navegandoMateria.value = false;
+    }
+
     adjustImageSize();
-    navegandoMateria.value = false;
   });
 };
 
@@ -759,6 +794,7 @@ const navegarMateria = (direction) => {
 
   slidesRef.value?.querySelectorAll("video").forEach((video) => video.pause());
   navegandoMateria.value = true;
+  direccionTransicionMateria.value = direction;
   router
     .push({
       name: "AlumnoTp",
@@ -767,6 +803,7 @@ const navegarMateria = (direction) => {
     })
     .catch(() => {
       navegandoMateria.value = false;
+      direccionTransicionMateria.value = 0;
     });
 
   return true;
