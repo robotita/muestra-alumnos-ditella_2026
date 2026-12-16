@@ -5,7 +5,7 @@
         type="range"
         min="16"
         max="100"
-        v-model="sliderValue"
+        v-model.number="sliderValue"
         class="slider"
         id="myRange"
       />
@@ -53,20 +53,21 @@
     </div>
   </div>
 
-  <div id="contenedorListado" ref="scrollDivThumbs" @wheel="handleScroll">
+  <div
+    id="contenedorListado"
+    ref="scrollDivThumbs"
+    :class="{ 'showing-images': mostrarImg }"
+    @wheel="handleScroll"
+  >
     <ul id="alumnos" ref="scrollDivNombres">
       <li
-        v-for="(alumno, id) in filteredAlumnos"
-        :key="alumno.Page"
+        v-for="alumno in filteredAlumnos"
+        :key="alumno.DNI || `${alumno.Apellido}-${alumno.Nombre}`"
         :style="{
           fontSize: `${sliderValue}px`,
           width: `${sliderValue * 0.6}vw`,
         }"
-        :data-materia="
-          JSON.stringify(Object.keys(getMateriasConImagenes(alumno)))
-        "
       >
-      <!-- :class="{ seleccionado: alumno.id === alumnoSeleccionadoId }" -->
         <router-link
           :to="{
             path: `/alumno/${alumno.Nombre.toLowerCase()}-${alumno.Apellido.toLowerCase()}`,
@@ -75,20 +76,24 @@
         >
           <small>{{ alumno.Nombre }} {{ alumno.Apellido }} </small>
 
-          <div
-            v-for="(url, materia) in getMateriasConImagenes(alumno)"
-            :key="materia"
-          >
-            <img
-              :src="processUrl(url)"
-              height="100"
-              :style="{ height: `${sliderValue * 3}px` }"
-              v-if="
-                materia.startsWith(materiaSeleccionada + ' -') ||
-                materiaSeleccionada === null
-              "
-            />
-          </div>
+          <template v-if="mostrarImg">
+            <div
+              class="thumbnail-frame"
+              v-for="materia in alumno.materiasVisibles"
+              :key="materia.nombre"
+              :style="{ minHeight: `${sliderValue * 3}px` }"
+            >
+              <img
+                v-lazy-image="materia.url"
+                height="100"
+                :style="{ height: `${sliderValue * 3}px` }"
+                :alt="`Trabajo de ${alumno.Nombre} ${alumno.Apellido}`"
+                decoding="async"
+                fetchpriority="low"
+                @load="alCargarImagen"
+              />
+            </div>
+          </template>
         </router-link>
       </li>
     </ul>
@@ -96,8 +101,8 @@
 </template>
 
 <script setup>
-import { computed, ref, watch, onMounted } from "vue";
-import { fetchData, getDataURL } from "../helpers/api";
+import { computed, ref, watch, nextTick, onBeforeUnmount } from "vue";
+import { fetchData } from "../helpers/api";
 
 const props = defineProps({
   query: String,
@@ -109,69 +114,140 @@ const anio = computed(() => props.anio);
 const alumnos = ref([]);
 const sliderValue = ref(40);
 const mostrarImg = ref(false);
+const materiaSeleccionadaNormalizada = computed(() =>
+  props.materiaSeleccionada?.toLocaleLowerCase() ?? null
+);
+let solicitudActual = 0;
+
+const getMateriasConImagenes = (alumno) =>
+  Object.entries(alumno)
+    .filter(
+      ([materia, valor]) =>
+        /^(Lab|DGC|POD|VI|FabLab)/.test(materia) &&
+        typeof valor === "string" &&
+        valor.length > 0
+    )
+    .map(([nombre, valor]) => {
+      const url = valor.split(/,\s*(?=imgs\/)/, 1)[0].trim();
+      const isVideo = /\.(mov|mp4)$/i.test(url);
+
+      return {
+        nombre,
+        nombreNormalizado: nombre.toLocaleLowerCase(),
+        url: isVideo ? "video.png" : url,
+      };
+    });
 
 const loadData = async () => {
+  const solicitud = ++solicitudActual;
   const jsonData = await fetchData(props.anio);
-  if (jsonData) {
-    alumnos.value = jsonData;
+  if (solicitud !== solicitudActual) return;
+
+  if (Array.isArray(jsonData)) {
+    alumnos.value = jsonData
+      .map((alumno) => ({
+        ...alumno,
+        materias: getMateriasConImagenes(alumno),
+        nombreNormalizado: `${alumno.Nombre} ${alumno.Apellido}`.toLocaleLowerCase(),
+        apellidoNormalizado: alumno.Apellido.toLocaleLowerCase(),
+      }))
+      .sort((a, b) =>
+        a.apellidoNormalizado.localeCompare(b.apellidoNormalizado)
+      );
+  } else {
+    alumnos.value = [];
   }
 };
 
-function processUrl(url) {
-  const isVideo = /\.(mov|mp4)$/i.test(url);
-  return isVideo ? "video.png" : url;
-}
+watch(() => props.anio, loadData, { immediate: true });
 
-onMounted(loadData);
+let frameAjuste = 0;
 
-watch(
-  [() => props.anio, sliderValue, mostrarImg],
-  ([newAnio, newSliderValue, newMostrarImg]) => {
-    loadData();
+watch(sliderValue, (newSliderValue) => {
+  cancelAnimationFrame(frameAjuste);
+  frameAjuste = requestAnimationFrame(() => {
+    ajustarAnchoDiv(mostrarImg.value, newSliderValue);
+    frameAjuste = 0;
+  });
+});
 
-    const divAlumnos = document.getElementById("alumnos");
-    ajustarAnchoDiv(newMostrarImg, newSliderValue);
+let lazyImageObserver;
+
+const observeLazyImage = (el, src) => {
+  lazyImageObserver?.unobserve(el);
+  el.parentElement?.classList.remove("loaded");
+  el.removeAttribute("src");
+  el.dataset.lazySrc = src;
+
+  const root = el.closest("#contenedorListado");
+  if (!root || typeof IntersectionObserver === "undefined") {
+    el.src = src;
+    return;
   }
-);
+
+  if (!lazyImageObserver) {
+    lazyImageObserver = new IntersectionObserver(
+      (entries, observer) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const image = entry.target;
+            image.src = image.dataset.lazySrc;
+            observer.unobserve(image);
+          }
+        });
+      },
+      { root, rootMargin: "300px 300px" }
+    );
+  }
+
+  lazyImageObserver.observe(el);
+};
+
+const alCargarImagen = (event) => {
+  event.currentTarget.parentElement?.classList.add("loaded");
+};
+
+const vLazyImage = {
+  mounted(el, binding) {
+    observeLazyImage(el, binding.value);
+  },
+  updated(el, binding) {
+    if (binding.value !== binding.oldValue) {
+      observeLazyImage(el, binding.value);
+    }
+  },
+  unmounted(el) {
+    lazyImageObserver?.unobserve(el);
+  },
+};
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(frameAjuste);
+  lazyImageObserver?.disconnect();
+  lazyImageObserver = undefined;
+});
 
 const filteredAlumnos = computed(() => {
-  const query = props.query.toLowerCase();
-  const materiaSeleccionada = props.materiaSeleccionada
-    ? props.materiaSeleccionada.toLowerCase()
-    : null;
+  const query = (props.query ?? "").trim().toLocaleLowerCase();
+  const materiaSeleccionada = materiaSeleccionadaNormalizada.value;
 
-  const sortedAlumnos = [...alumnos.value].sort((a, b) => {
-    // Comparar apellidos en minúsculas
-    const apellidoA = a.Apellido.toLowerCase();
-    const apellidoB = b.Apellido.toLowerCase();
-
-    if (apellidoA < apellidoB) return -1;
-    if (apellidoA > apellidoB) return 1;
-    return 0;
-  });
-
-  return sortedAlumnos.filter((s) => {
-    const fullName = `${s.Nombre} ${s.Apellido}`.toLowerCase();
-    const materias = Object.keys(getMateriasConImagenes(s)).map((materia) =>
-      materia.toLowerCase()
-    );
-
-    const nombreApellidoMatch = fullName.includes(query); // Filtrar por nombre y apellido
-
-    // Filtrar por materia
-    //const materiaMatch = !materiaSeleccionada || materias.startsWith(materiaSeleccionada);
+  return alumnos.value.filter((alumno) => {
+    const nombreMatch = alumno.nombreNormalizado.includes(query);
     const materiaMatch =
       !materiaSeleccionada ||
-      materias.some((materia) =>
-        materia.startsWith(materiaSeleccionada + " -")
+      alumno.materias.some((materia) =>
+        materia.nombreNormalizado.startsWith(`${materiaSeleccionada} -`)
       );
 
-    //console.log("materias", materias);
-    //console.log("nombreApellidoMatch", nombreApellidoMatch);
-    //console.log("materiaMatch", materiaMatch);
-
-    return nombreApellidoMatch && materiaMatch;
-  });
+    return nombreMatch && materiaMatch;
+  }).map((alumno) => ({
+    ...alumno,
+    materiasVisibles: materiaSeleccionada
+      ? alumno.materias.filter((materia) =>
+          materia.nombreNormalizado.startsWith(`${materiaSeleccionada} -`)
+        )
+      : alumno.materias,
+  }));
 });
 
 //wheel
@@ -181,14 +257,11 @@ const scrollDivThumbs = ref(null);
 const scrollDivNombres = ref(null);
 
 const handleScroll = (event) => {
-  let container;
+  const container = mostrarImg.value
+    ? scrollDivThumbs.value
+    : scrollDivNombres.value;
+  if (!container) return;
 
-  if (mostrarImg.value === true) {
-    container = scrollDivThumbs.value;
-  } else {
-    container = scrollDivNombres.value;
-  }
-  //const container = scrollDiv.value;
   const toLeft = event.deltaY < 0 && container.scrollLeft > 0;
   const toRight =
     event.deltaY > 0 &&
@@ -202,79 +275,36 @@ const handleScroll = (event) => {
 
 //
 const ajustarAnchoDiv = (mostrar, sliderValue) => {
-  const divAlumnos = document.getElementById("alumnos");
+  const divAlumnos = scrollDivNombres.value;
 
   if (divAlumnos) {
     divAlumnos.style.width = "";
 
     if (mostrar) {
       if (sliderValue < 20) {
-        divAlumnos.style.width = `${
-          (divAlumnos.clientWidth * sliderValue) / 12 //6.5
-        }px`;
-      } else if (sliderValue >= 20 && sliderValue < 30) {
-        divAlumnos.style.width = `${
-          (divAlumnos.clientWidth * sliderValue) / 10 //5
-        }px`;
-      } else if (sliderValue >= 30 && sliderValue < 35) {
-        divAlumnos.style.width = `${
-          (divAlumnos.clientWidth * sliderValue) / 9 //4.6
-        }px`;
-      } else if (sliderValue >= 35 && sliderValue < 45) {
-        divAlumnos.style.width = `${
-          (divAlumnos.clientWidth * sliderValue) / 9 //4.2
-        }px`;
-      } else if (sliderValue >= 45 && sliderValue < 55) {
-        divAlumnos.style.width = `${
-          (divAlumnos.clientWidth * sliderValue) / 7.4 //3.4
-        }px`;
-      } else if (sliderValue >= 55 && sliderValue < 65) {
-        divAlumnos.style.width = `${
-          (divAlumnos.clientWidth * sliderValue) / 7 //3
-        }px`;
-      } else if (sliderValue >= 65 && sliderValue < 75) {
-        divAlumnos.style.width = `${
-          (divAlumnos.clientWidth * sliderValue) / 5.5 //2.38
-        }px`;
+        divAlumnos.style.width = `${(divAlumnos.clientWidth * sliderValue) / 12}px`;
+      } else if (sliderValue < 30) {
+        divAlumnos.style.width = `${(divAlumnos.clientWidth * sliderValue) / 10}px`;
+      } else if (sliderValue < 45) {
+        divAlumnos.style.width = `${(divAlumnos.clientWidth * sliderValue) / 9}px`;
+      } else if (sliderValue < 55) {
+        divAlumnos.style.width = `${(divAlumnos.clientWidth * sliderValue) / 7.4}px`;
+      } else if (sliderValue < 65) {
+        divAlumnos.style.width = `${(divAlumnos.clientWidth * sliderValue) / 7}px`;
+      } else if (sliderValue < 75) {
+        divAlumnos.style.width = `${(divAlumnos.clientWidth * sliderValue) / 5.5}px`;
       } else {
-        divAlumnos.style.width = `${
-          divAlumnos.clientWidth * (sliderValue / 4.55)
-        }px`;
+        divAlumnos.style.width = `${divAlumnos.clientWidth * (sliderValue / 4.55)}px`;
       }
     }
   }
 };
 
 const mostrarImagenes = () => {
-  const contenedorListado = document.getElementById("contenedorListado");
-  contenedorListado.classList.toggle("showing-images");
   mostrarImg.value = !mostrarImg.value;
-
-  const divAlumnos = document.getElementById("alumnos");
-  //console.log("mostrarImg", mostrarImg.value);
-  ajustarAnchoDiv(mostrarImg.value, sliderValue.value);
+  nextTick(() => ajustarAnchoDiv(mostrarImg.value, sliderValue.value));
 };
 
-const getMateriasConImagenes = (alumno) => {
-  const materiasConImagenes = {};
-
-  for (const materia in alumno) {
-    if (
-      (materia.startsWith("Lab") ||
-        materia.startsWith("DGC") ||
-        materia.startsWith("POD") ||
-        materia.startsWith("VI") ||
-        materia.startsWith("FabLab")) &&
-      typeof alumno[materia] === "string" &&
-      alumno[materia] !== ""
-    ) {
-      const urls = alumno[materia].split(", ");
-      materiasConImagenes[materia] = urls[0]; // primer imagen de cada materia
-    }
-  }
-
-  return materiasConImagenes;
-};
 </script>
 
 <style scoped lang="scss">
@@ -342,7 +372,12 @@ const getMateriasConImagenes = (alumno) => {
             background: rgb(27, 27, 27);
             margin-right: 30px;
             max-width: 400px;
+            min-width: clamp(80px, 8vw, 120px);
             overflow: hidden;
+
+            &.loaded {
+              min-width: 0;
+            }
           }
           div:last-child {
           }

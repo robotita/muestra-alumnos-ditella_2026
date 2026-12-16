@@ -28,4 +28,10 @@ npm run build
 ```
 
 
-## TODO
+## data
+En modo thumbnails, el CSS define esto:
+
+- #contenedorListado.showing-images: ancho 67vw y alto 77vh.
+- #alumnos: se distribuye con flex-wrap: wrap y alto 80vh.
+- Cada contenedor de imagen: ancho máximo 400px y mínimo entre 180px y 240px, según el viewport. Al cargar la imagen, la clase .loaded elimina ese mínimo.
+- La altura mínima del contenedor y la altura de la imagen se fijan desde el template según el slider: sliderValue × 3 píxeles.
